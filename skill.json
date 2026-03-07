@@ -1,10 +1,11 @@
 {
   "name": "wagyu",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Cross-chain crypto swaps via Wagyu API — swap between XMR, BTC, ETH, SOL, stablecoins and more",
   "author": "Penguin-Life",
   "repository": "https://github.com/Penguin-Life/wagyu-skill",
   "license": "MIT",
   "keywords": ["crypto", "swap", "cross-chain", "monero", "xmr", "bitcoin", "bridge", "wagyu", "privacy"],
-  "requires": ["curl", "jq"]
+  "skill_dir": "wagyu",
+  "requires": ["curl", "jq", "python3"]
 }

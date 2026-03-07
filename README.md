@@ -1,21 +1,47 @@
 # 🥩 wagyu-skill
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![OpenClaw Skill](https://img.shields.io/badge/OpenClaw-Skill-blue)](https://clawhub.com)
+[![OpenClaw Skill](https://img.shields.io/badge/OpenClaw-Skill-6366F1)](https://clawhub.com)
+[![shellcheck](https://github.com/Penguin-Life/wagyu-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/Penguin-Life/wagyu-skill/actions/workflows/ci.yml)
 
-**Cross-chain crypto swap skill for [OpenClaw](https://openclaw.com) agents — powered by the [Wagyu API](https://api.wagyu.xyz).**
+**Cross-chain crypto swap skill for [OpenClaw](https://github.com/openclaw/openclaw) agents — powered by the [Wagyu API](https://api.wagyu.xyz).**
 
-Swap between XMR, BTC, ETH, SOL, USDC, USDT, and more across chains with natural language commands.
+Swap between XMR, BTC, ETH, SOL, USDC, USDT, and more across chains with natural language commands. No account, no KYC.
 
-## What is Wagyu?
+---
 
-[Wagyu](https://wagyu.xyz) is a cross-chain swap/bridge protocol that enables trustless exchanges between different blockchains, including privacy-focused chains like Monero. It supports atomic swaps with no account or KYC required.
+## How It Works
 
-Key features:
-- **Cross-chain:** Swap between Monero, Bitcoin, Ethereum (Arbitrum), Solana, and stablecoins
-- **No account needed:** Just provide a destination address
-- **Privacy-friendly:** Supports XMR ↔ any supported token
-- **Auto-TWAP:** Large orders are automatically split for better execution
+```
+┌──────────┐     "Swap 0.5 XMR      ┌──────────────┐
+│          │      to BTC"            │              │
+│   User   │ ──────────────────────► │  AI Agent    │
+│          │                         │  (OpenClaw)  │
+└──────────┘                         └──────┬───────┘
+                                            │
+                                   1. Quote │ POST /v1/quote
+                                   2. Show  │ & confirm
+                                   3. Order │ POST /v1/order
+                                            ▼
+                                     ┌──────────────┐
+                                     │  Wagyu API   │
+                                     │ (cross-chain │
+                                     │   swap)      │
+                                     └──────┬───────┘
+                                            │
+                                   Deposit address
+                                            │
+                                            ▼
+                                     ┌──────────────┐
+                                     │  User sends  │
+                                     │  crypto to   │
+                                     │  deposit addr│
+                                     └──────┬───────┘
+                                            │
+                                     Auto-swap &
+                                     delivery to
+                                     destination
+```
 
 ## Quick Start (OpenClaw)
 
@@ -25,43 +51,68 @@ Key features:
    ```
 
 2. Talk to your agent:
-   > "Swap 2 XMR to BTC, address bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+   > "Swap 0.5 XMR to BTC, address bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
 
-   The agent will get a quote, confirm with you, create the order, and give you a deposit address.
+   The agent gets a quote → confirms with you → creates the order → gives you a deposit address.
 
-## Manual CLI Usage
+---
 
-The included `scripts/wagyu.sh` can also be used standalone:
+## Standalone CLI
+
+The included `wagyu/scripts/wagyu.sh` works standalone too:
 
 ```bash
-# Make executable
-chmod +x scripts/wagyu.sh
+chmod +x wagyu/scripts/wagyu.sh
 
 # List supported chains
-./scripts/wagyu.sh chains
+./wagyu/scripts/wagyu.sh chains
 
-# Get a quote: 0.5 XMR → BTC
-./scripts/wagyu.sh quote \
-  --from-chain 0 --to-chain 20000000000001 \
-  --from-token XMR --to-token BTC \
-  --amount 500000000000
+# List tokens on Arbitrum
+./wagyu/scripts/wagyu.sh tokens --chain 42161
 
-# Create an order
-./scripts/wagyu.sh order \
+# Quote: 0.5 XMR → BTC (auto-converts human amount)
+./wagyu/scripts/wagyu.sh quote \
   --from-chain 0 --to-chain 20000000000001 \
-  --from-token XMR --to-token BTC \
-  --amount 500000000000 \
+  --from-token XMR --to-token BTC --human-amount 0.5
+
+# Create order
+./wagyu/scripts/wagyu.sh order \
+  --from-chain 0 --to-chain 20000000000001 \
+  --from-token XMR --to-token BTC --human-amount 0.5 \
   --to-address "bc1qexampleaddress"
 
 # Check order status
-./scripts/wagyu.sh status --order-id "your-order-id"
+./wagyu/scripts/wagyu.sh status --order-id "your-order-id"
 ```
 
-### Environment Variables
+### Example Output
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `WAGYU_API_KEY` | No | Optional API key for integrator fee collection |
+```
+$ ./wagyu.sh quote --from-chain 0 --to-chain 20000000000001 \
+    --from-token XMR --to-token BTC --human-amount 0.5
+
+Converted: 0.5 → 500000000000 (12 decimals)
+Quote Result:
+  From:     500000000000 XMR
+  To:       123456 BTC
+  Rate:     0.00024691
+  Expires:  2026-03-08T12:00:00Z
+```
+
+```
+$ ./wagyu.sh order ... --to-address "bc1qexample"
+
+Order Created!
+  Order ID:        abc-123-def
+  Deposit Address: 4ABC...XYZ
+  Send Amount:     500000000000
+  Est. Receive:    123456
+  Status:          awaiting_deposit
+
+⏰ Deposit within 2 hours or the order expires.
+```
+
+---
 
 ## Supported Chains & Tokens
 
@@ -69,54 +120,49 @@ chmod +x scripts/wagyu.sh
 |-------|----------|--------|
 | Monero | `0` | XMR |
 | Bitcoin | `20000000000001` | BTC |
-| Arbitrum | `42161` | USDC, USDT, ETH |
+| Arbitrum | `42161` | ETH, USDC, USDT |
 | Solana | `1151111081099710` | SOL, USDC |
 
-### Amount Decimals
+### Human-Readable Amounts
 
-| Token | Decimals | Example: 1 unit |
-|-------|----------|-----------------|
-| XMR | 12 | `1000000000000` |
-| BTC | 8 | `100000000` |
-| ETH | 18 | `1000000000000000000` |
-| USDC/USDT | 6 | `1000000` |
-| SOL | 9 | `1000000000` |
+Use `--human-amount` instead of manually calculating smallest units:
 
-## API Reference
+```bash
+# These are equivalent:
+--human-amount 0.5   # (for XMR, auto-detects 12 decimals)
+--amount 500000000000
 
-Base URL: `https://api.wagyu.xyz`
+# For unknown tokens, specify decimals:
+--human-amount 100 --decimals 6
+```
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/v1/chains` | List supported chains and tokens |
-| POST | `/v1/quote` | Get exchange quote |
-| POST | `/v1/order` | Create swap order |
-| GET | `/v1/order/:orderId` | Check order status |
+---
 
-### Order Lifecycle
+## Order Lifecycle
 
 ```
 pending → awaiting_deposit → confirming → exchanging → sending → completed
                                                                   ↘ failed
-                                                                  ↘ expired
+                                                                  ↘ expired (2h timeout)
 ```
-
-Orders expire after **2 hours** without a deposit. Minimum swap amount is ~$20-25.
 
 ## Requirements
 
-- `curl`
-- `jq`
+- `curl`, `jq`, `python3` (for amount conversion)
 
-## Contributing
+## Project Structure
 
-Contributions welcome! Please open an issue or PR.
-
-1. Fork the repo
-2. Create your feature branch (`git checkout -b feature/my-feature`)
-3. Commit changes (`git commit -am 'Add feature'`)
-4. Push (`git push origin feature/my-feature`)
-5. Open a Pull Request
+```
+wagyu-skill/
+├── skill.json              # Package manifest
+├── README.md               # This file (for humans)
+├── wagyu/
+│   ├── SKILL.md            # Agent instructions (for AI)
+│   └── scripts/
+│       └── wagyu.sh        # CLI wrapper
+└── .github/workflows/
+    └── ci.yml              # shellcheck + smoke tests
+```
 
 ## License
 
